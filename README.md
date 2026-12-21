@@ -2,8 +2,8 @@
 
 Code, results and figures for the paper of the same name.
 
-The study evaluates seven web attack detectors on the CSIC 2010 e-commerce dataset
-under the constraints an inline filter actually works under: a very low false-positive
+The study evaluates seven web attack detectors on the CSIC 2010 e-commerce dataset, with
+ECML/PKDD 2007 as a second corpus, under the constraints an inline filter actually works under: a very low false-positive
 rate, a decision deadline, and a compute cost paid on every request. It introduces no
 new detector. It asks how existing ones should be compared.
 
@@ -14,6 +14,13 @@ credentials are needed.
 
 ## What the study found
 
+> **Revised version (December 2026).** The paper was revised after review at ICACS. The
+> revision adds a second corpus, achieved false-positive counts, duplicate-control
+> protocols and a third timing session that keeps every repeat. Its code, results and
+> figure sit in `code/revision/`, `results/revision/` and `figures/revision/`, described in
+> the section *Revision experiments* below. Findings 1 and 3 are refined there. The files
+> outside those folders are unchanged and back the originally submitted version.
+
 1. The model with the highest AUC (a character n-gram TF-IDF model) is among the weakest
    at a 0.1% false-positive rate, and tier rankings change with the operating point.
 2. At the strict threshold, differences between mid-sized models do not hold across
@@ -23,6 +30,81 @@ credentials are needed.
    recall by 22.4% on average.
 4. Latency-based deadline verdicts for the same code changed between two Colab sessions,
    while the hardware-independent work proxy did not.
+
+---
+
+## Revision experiments
+
+What the revision found, on top of the four findings above:
+
+1. **Achieved false-positive rates.** At the 0.1% target, the thresholds produced 0 to 7
+   false positives among the 1,929 test normals of each deduplicated split (0 to 0.36%).
+   DT reaches about 3.5% at the 1% target because its scores tie at the threshold. On the
+   8,996 unused CSIC normal test requests the 0.1% thresholds reached 0 to 0.51%.
+2. **Two causes behind the duplicate effect.** For the gradient boosted tiers it is
+   leakage: a random split matched to the deduplicated size and attack share still gives
+   GBDT-M 0.647 against 0.566. For TFIDF-LR it is training weight: weighting each
+   deduplicated request by its copy count lifts its recall at 0.1% FPR from 0.268 to
+   0.737, the best of all tiers.
+3. **Second corpus.** On ECML/PKDD 2007 (0.36% duplicates) TFIDF-LR is the best tier at
+   0.1% FPR (0.878) while GBDT-M+ has the best AUC (0.991). On both corpora, AUC does not
+   identify the best detector at the blocking threshold.
+4. **Ordinary latency.** Session C keeps all 105,000 timings per tier on a recorded
+   processor. Ordinary p99 is 1.13 to 1.43 times the fastest-repeat p99, and feature
+   extraction and scoring are timed separately for every tier.
+5. **Endpoint-held-out thresholds drift.** At the 0.1% target the achieved FPR on held-out
+   endpoints reached 78% for GBDT-M and 90% for GBDT-L, so only AUC is read from that
+   protocol.
+
+All detection results were recomputed in one environment (Intel Xeon @ 2.10 GHz, two
+vCPUs, Python 3.13, LightGBM 4.5.0, scikit-learn 1.5.2, NumPy 2.5.3, one thread). Six
+tiers reproduce the archived numbers in `results/` exactly. TFIDF-LR differs slightly,
+because its solver result depends on the library build (recall at 0.1% FPR 0.268 against
+0.295), and the revised paper uses the recomputed values throughout.
+
+### Which file backs which item of the revised paper
+
+| Revised paper item | File |
+| --- | --- |
+| Table II, detection quality with false-positive counts | `results/revision/rev_table2_csic_dedup.csv` |
+| Table III, latency in three sessions | `results/revision/rev_timing_sessionC.csv`, `results/timing_two_sessions.csv` |
+| Table IV, ECML/PKDD 2007 | `results/revision/rev_table_ecml_dedup.csv` |
+| Fig. 3, four split protocols | `results/revision/rev_csic_protocols.csv`, `figures/revision/fig3_split_protocols.*` |
+| Achieved FPR on the extra normal pool | `ext_*` columns of `results/revision/rev_csic_protocols.csv` |
+| Leakage decomposition inside random splits | `results/revision/rev_csic_leakage_decomposition.csv` |
+| Endpoint-held-out with achieved FPR | `results/revision/rev_csic_endpoint.csv` |
+| Claim stability on both corpora | `results/revision/rev_claim_stability.csv` |
+| Session C hardware and versions | `results/revision/rev_timing_sessionC_hardware.json` |
+
+Every protocol file has one row per protocol, seed and tier, with AUC, recall, false
+positives, achieved FPR and exact Clopper-Pearson intervals at both targets.
+
+### Running the revision experiments
+
+The scripts are plain Python and run on a free Colab CPU runtime or any Linux machine.
+
+1. In Colab, mount Google Drive and point `WORK` at a Drive folder, so a disconnect loses
+   nothing:
+   ```python
+   from google.colab import drive; drive.mount('/content/drive')
+   import os; os.environ['WORK'] = '/content/drive/MyDrive/ICACS_inline/revision'
+   !pip install lightgbm==4.5.0 scikit-learn==1.5.2
+   ```
+2. Run the scripts in order from the repository folder, for example
+   `!OMP_NUM_THREADS=1 python code/revision/00_build_cache.py`:
+
+| Step | Script | What it does | Time on 2 vCPUs |
+| --- | --- | --- | --- |
+| 0 | `00_build_cache.py` | downloads both corpora, parses them, caches the features | about 1 min |
+| 1 | `01_run_protocols.py csic` | four CSIC protocols, three seeds | about 4 min |
+| 1 | `01_run_protocols.py csic_endpoint` | five held-out endpoints | about 2 min |
+| 1 | `01_run_protocols.py ecml` | ECML/PKDD 2007, two protocols | about 4 min |
+| 2 | `02_run_decomp.py csic` | leakage decomposition inside random splits | about 1 min |
+| 3 | `03_run_timing.py` | session C latency, every repeat kept | about 3 min |
+| 4 | `05_summarise_and_figure.py` | Tables II and IV, claim stability, Fig. 3 | seconds |
+
+Results go to `WORK/results`. `01_run_protocols.py` saves after every tier and skips
+finished ones on a re-run. Run the timing step alone, with nothing else on the machine.
 
 ---
 
@@ -42,6 +124,9 @@ results/
   leakage_sensitivity.csv                paper Figure 4, with relative inflation
   timing_two_sessions.csv                paper Figure 5, both measurement sessions
   claim_stability_paired_bootstrap.csv   paired-bootstrap verdict for each tier pair
+code/revision/                    revision experiments (see above)
+results/revision/                 revision results
+figures/revision/                 Fig. 3 of the revised paper
 figures/
   fig3_rank_reversal.*                   recall at 1% and 0.1% FPR
   fig4_leakage_protocols.*               recall under the three split protocols
@@ -54,7 +139,7 @@ data/
   README.md                              how to obtain CSIC 2010 (not redistributed here)
 ```
 
-## Which file backs which claim
+## Which file backs which claim (originally submitted version)
 
 | Paper item | File |
 | --- | --- |
@@ -116,7 +201,7 @@ disconnect costs at most one tier.
 
 ## The dataset
 
-CSIC 2010 is not redistributed here. The notebook downloads it automatically from a
+CSIC 2010 and ECML/PKDD 2007 are not redistributed here. The notebook downloads it automatically from a
 public mirror, with no account needed. See `data/README.md` for the source and the
 expected file sizes. The notebook checks that parsing yields exactly 36,000 normal and
 25,065 anomalous requests and stops if it does not.

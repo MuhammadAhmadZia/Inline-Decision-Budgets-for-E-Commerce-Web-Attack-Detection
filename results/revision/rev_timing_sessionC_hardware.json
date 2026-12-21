@@ -1,0 +1,13 @@
+{
+  "cpu_model": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "cpus": 2,
+  "python": "3.13.18",
+  "lightgbm": "4.5.0",
+  "sklearn": "1.5.2",
+  "numpy": "2.5.3",
+  "requests_timed": 3000,
+  "repeats": 7,
+  "sweeps": 5,
+  "threads": "single (OMP_NUM_THREADS=1)",
+  "platform": "Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39"
+}

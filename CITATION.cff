@@ -4,6 +4,8 @@ title: >-
   code, results and figures
 message: If you use this software or these results, please cite the paper.
 type: software
+version: v5
+date-released: 2026-12-21
 authors:
   - given-names: Muhammad
     family-names: Arslan
@@ -34,7 +36,9 @@ abstract: >-
   e-commerce under inline constraints: matched false-positive rates of 1 percent and 0.1
   percent, three split protocols controlling duplicate leakage, repeated splits, and
   serving cost measured as both a hardware-independent work proxy and single-request
-  latency on the CSIC 2010 dataset.
+  latency on the CSIC 2010 dataset. The revised version adds ECML/PKDD 2007 as a second
+  corpus, achieved false-positive counts, duplicate-control protocols and an ordinary
+  latency distribution on recorded hardware.
 keywords:
   - web attack detection
   - e-commerce security
